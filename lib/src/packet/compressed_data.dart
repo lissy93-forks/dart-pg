@@ -4,8 +4,9 @@
 
 library;
 
-import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 
 import '../enum/compression_algorithm.dart';
 import '../type/packet_list.dart';
@@ -65,13 +66,13 @@ final class CompressedDataPacket extends BasePacket {
     final CompressionAlgorithm algorithm,
   ) =>
       switch (algorithm) {
-        CompressionAlgorithm.zip ||
-        CompressionAlgorithm.zlib =>
-          Uint8List.fromList(
-            ZLibCodec(
-              level: deflateLevel,
-              raw: algorithm == CompressionAlgorithm.zip,
-            ).encode(packets.encode()),
+        CompressionAlgorithm.zip => Deflate(
+            packets.encode(),
+            level: deflateLevel,
+          ).getBytes(),
+        CompressionAlgorithm.zlib => const ZLibEncoder().encodeBytes(
+            packets.encode(),
+            level: deflateLevel,
           ),
         CompressionAlgorithm.bzip2 => throw UnsupportedError(
             'Compression algorithm ${algorithm.name} is unsupported.',
@@ -84,13 +85,11 @@ final class CompressedDataPacket extends BasePacket {
     final CompressionAlgorithm algorithm,
   ) =>
       switch (algorithm) {
-        CompressionAlgorithm.zip ||
-        CompressionAlgorithm.zlib =>
-          PacketList.decode(
-            Uint8List.fromList(ZLibCodec(
-              level: deflateLevel,
-              raw: algorithm == CompressionAlgorithm.zip,
-            ).decode(compressed)),
+        CompressionAlgorithm.zip => PacketList.decode(
+            const ZLibDecoder().decodeBytes(compressed, raw: true),
+          ),
+        CompressionAlgorithm.zlib => PacketList.decode(
+            const ZLibDecoder().decodeBytes(compressed),
           ),
         CompressionAlgorithm.bzip2 => throw UnsupportedError(
             'Compression algorithm ${algorithm.name} is unsupported.',
